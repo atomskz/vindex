@@ -45,7 +45,8 @@ try {
   await copyFile(await keyringRuntime(), join(stage, 'node_modules', '@napi-rs', 'keyring-win32-x64-msvc', 'vcruntime140.dll'));
   execFileSync('tar.exe', ['-a', '-c', '-f', zip, '-C', stage, '.'], { stdio: 'inherit' });
   await rename(zip, join(obj, 'engine.zip'));
-  execFileSync('dotnet', ['build', 'Vindex.csproj', '-c', 'Release', '--nologo'], { cwd: desktop, stdio: 'inherit' });
+  const { version } = JSON.parse(await readFile(join(stage, 'package.json'), 'utf8'));
+  execFileSync('dotnet', ['build', 'Vindex.csproj', '-c', 'Release', `-p:Version=${version}`, '--nologo'], { cwd: desktop, stdio: 'inherit' });
   const dist = join(root, 'dist');
   await mkdir(dist, { recursive: true });
   await copyFile(join(desktop, 'bin', 'Release', 'net48', 'Vindex.exe'), join(dist, 'Vindex.exe'));
