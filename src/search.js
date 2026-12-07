@@ -81,3 +81,23 @@ export async function collect(resolution, { suppliers = Object.keys(catalogs), m
   }));
   return { ...resolution, results: perCatalog.flat() };
 }
+
+export async function quoteReviewedCandidate(report, partIndex, itemKey, options) {
+  const part = Number.isInteger(partIndex) ? report.parts[partIndex] : null;
+  const pending = part?.unconfirmed?.find(c => partKey(c) === itemKey);
+  const candidate = pending ?? part?.candidates.find(c => c.confirmedByUser && partKey(c) === itemKey);
+  if (!candidate) throw new VindexError('input', 'Выберите предложенный для сверки артикул этой детали.');
+
+  const quote = await collect({ parts: [{ candidates: [candidate] }] }, options);
+  const parts = [...report.parts];
+  if (pending) {
+    parts[partIndex] = {
+      ...part, status: part.status === 'needs_confirmation' ? 'user_confirmed' : part.status,
+      candidates: [...part.candidates, { ...pending, confirmedByUser: true }],
+      unconfirmed: part.unconfirmed.filter(c => c !== pending)
+    };
+  }
+  // Одна пара «бренд + артикул» может встречаться у нескольких деталей отчёта.
+  const results = report.results.filter(r => partKey(r) !== itemKey);
+  return { ...report, parts, results: [...results, ...quote.results] };
+}

@@ -16,6 +16,7 @@ namespace Vindex
     public partial class MainWindow : Window
     {
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
+        private readonly SearchSettings savedSettings = Preferences.LoadSearch();
         private CancellationTokenSource search;
         private List<Shop> shops;
         private Reply lastReport;
@@ -23,6 +24,13 @@ namespace Vindex
         public MainWindow()
         {
             InitializeComponent();
+            DarkTheme.IsChecked = ((App)Application.Current).IsDark;
+            SelectSetting(PriceMode, savedSettings.Mode);
+            SelectSetting(RequestInterval, savedSettings.IntervalMs);
+            AutotradeCity.Text = savedSettings.AutotradeCity ?? "";
+            EmexLocation.Text = savedSettings.EmexLocationId ?? "";
+            ArmtekPickup.Text = savedSettings.ArmtekPickup ?? "";
+            ArmtekRetailOrg.Text = savedSettings.ArmtekRetailOrg ?? "";
             MinWidth = Math.Min(MinWidth, SystemParameters.WorkArea.Width);
             MinHeight = Math.Min(MinHeight, SystemParameters.WorkArea.Height);
             Width = Math.Min(Width, SystemParameters.WorkArea.Width);
@@ -36,6 +44,8 @@ namespace Vindex
                 try
                 {
                     shops = (await Engine.Run(new { action = "catalogs" }, lifetime.Token)).Shops;
+                    if (savedSettings.Suppliers != null)
+                        foreach (var shop in shops) shop.Selected = savedSettings.Suppliers.Contains(shop.Id);
                     ShopChecks.ItemsSource = shops;
                     SetBusy(false);
                     StatusLine.Text = "Готово к поиску.";
@@ -53,10 +63,54 @@ namespace Vindex
 
         private void SetBusy(bool busy)
         {
-            SearchButton.IsEnabled = AccountsButton.IsEnabled = SearchInputs.IsEnabled = !busy;
+            SearchButton.IsEnabled = AccountsButton.IsEnabled = SearchInputs.IsEnabled = CandidatePriceButton.IsEnabled = !busy;
             ExportButton.IsEnabled = !busy && lastReport != null;
             BusyBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CancelButton.Visibility = search != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ToggleTheme(object sender, RoutedEventArgs e)
+        {
+            bool dark = DarkTheme.IsChecked == true;
+            ((App)Application.Current).SetTheme(dark);
+            if (!Preferences.SaveTheme(dark)) StatusLine.Text = "Тема изменена, но не удалось запомнить её для следующего запуска.";
+        }
+
+        private static void SelectSetting(ComboBox box, string value)
+        {
+            box.SelectedValue = value ?? "";
+            if (box.SelectedIndex < 0) box.SelectedIndex = 0;
+        }
+
+        private SearchSettings ReadSettings()
+        {
+            var settings = new SearchSettings {
+                Suppliers = shops.Where(s => s.Selected).Select(s => s.Id).ToArray(),
+                Mode = (string)PriceMode.SelectedValue, IntervalMs = (string)RequestInterval.SelectedValue,
+                AutotradeCity = AutotradeCity.Text.Trim().ToLowerInvariant(), EmexLocationId = EmexLocation.Text.Trim(),
+                ArmtekPickup = ArmtekPickup.Text.Trim(), ArmtekRetailOrg = ArmtekRetailOrg.Text.Trim()
+            };
+            if (settings.Suppliers.Length == 0) { StatusLine.Text = "Отметьте хотя бы один магазин."; return null; }
+            if (settings.AutotradeCity.Length > 0 && !Regex.IsMatch(settings.AutotradeCity, "^[a-z0-9-]+$"))
+            {
+                RegionSettings.IsExpanded = true; AutotradeCity.Focus();
+                StatusLine.Text = "Введите код города из адреса Автотрейда, например moscow.";
+                return null;
+            }
+            if (settings.EmexLocationId.Length > 0 && !Regex.IsMatch(settings.EmexLocationId, "^[1-9][0-9]*$"))
+            {
+                RegionSettings.IsExpanded = true; EmexLocation.Focus();
+                StatusLine.Text = "Номер пункта выдачи Emex должен быть целым положительным числом.";
+                return null;
+            }
+            return settings;
+        }
+
+        private void SaveSettings(object sender, RoutedEventArgs e)
+        {
+            var settings = ReadSettings();
+            if (settings != null) StatusLine.Text = Preferences.SaveSearch(settings)
+                ? "Настройки поиска сохранены." : "Не удалось сохранить настройки для следующего запуска.";
         }
 
         private bool CheckInput(bool byVin)
@@ -71,7 +125,6 @@ namespace Vindex
             { field = BrandBox; error = "Введите бренд детали, например VAG."; }
             else if (!byVin && string.IsNullOrWhiteSpace(ArticleBox.Text))
             { field = ArticleBox; error = "Введите артикул детали."; }
-            else if (!shops.Any(s => s.Selected)) error = "Отметьте хотя бы один магазин.";
             if (error == null) return true;
             StatusLine.Text = error;
             field?.Focus();
@@ -82,15 +135,30 @@ namespace Vindex
         {
             bool byVin = SearchKind.SelectedIndex == 0;
             if (search != null || !CheckInput(byVin)) return;
-            var request = new {
+            var settings = ReadSettings();
+            if (settings == null) return;
+            Preferences.SaveSearch(settings);
+            await RunSearch(new {
                 action = "search", kind = byVin ? "vin" : "article", vin = VinBox.Text.Trim(),
                 parts = Regex.Split(PartsBox.Text, @"\r\n|\r|\n"), brand = BrandBox.Text, article = ArticleBox.Text,
-                mode = (string)((ComboBoxItem)PriceMode.SelectedItem).Tag,
-                suppliers = shops.Where(s => s.Selected).Select(s => s.Id).ToArray()
-            };
+                mode = settings.Mode, suppliers = settings.Suppliers, intervalMs = settings.IntervalMs,
+                autotradeCity = settings.AutotradeCity, emexLocationId = settings.EmexLocationId,
+                armtekPickup = settings.ArmtekPickup, armtekRetailOrg = settings.ArmtekRetailOrg
+            });
+        }
+
+        private async void QuoteCandidate(object sender, RoutedEventArgs e)
+        {
+            if (search != null || lastReport == null || !(ItemList.SelectedItem is Item item) || item.PriceAction == null) return;
+            int partIndex = PartList.SelectedIndex;
+            await RunSearch(new { action = "quoteCandidate", json = lastReport.Json, partIndex, itemKey = item.Key }, partIndex, item.Key);
+        }
+
+        private async Task RunSearch(object request, int partIndex = 0, string itemKey = null)
+        {
             search = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             SetBusy(true);
-            StatusLine.Text = "Начинаем поиск…";
+            StatusLine.Text = itemKey == null ? "Начинаем поиск…" : "Получаем цены по выбранному артикулу…";
             try
             {
                 var result = await Engine.Run(request, search.Token, text => StatusLine.Text = text, choices =>
@@ -98,14 +166,18 @@ namespace Vindex
                     var window = new VehicleWindow(choices) { Owner = this };
                     return window.ShowDialog() == true ? window.Choice : (int?)null;
                 });
+                search.Token.ThrowIfCancellationRequested();
                 lastReport = result;
                 ReportTitle.Text = result.View.Title;
                 ReportSummary.Text = result.View.Summary;
                 PartList.ItemsSource = result.View.Parts;
-                PartList.SelectedIndex = 0;
+                PartList.SelectedIndex = partIndex;
+                if (itemKey != null && PartList.SelectedItem is Part part)
+                    ItemList.SelectedItem = part.Items.FirstOrDefault(i => i.Key == itemKey);
                 ResultsTab.IsEnabled = true;
                 ResultsTab.IsSelected = true;
-                StatusLine.Text = "Поиск завершён. Выберите деталь, чтобы посмотреть предложения.";
+                StatusLine.Text = itemKey == null ? "Поиск завершён. Выберите деталь, чтобы посмотреть предложения."
+                    : "Поиск цен по выбранному артикулу завершён.";
             }
             catch (OperationCanceledException) { StatusLine.Text = "Поиск остановлен."; }
             catch (Exception err) { StatusLine.Text = err is UserError ? err.Message : "Не удалось выполнить поиск. Попробуйте ещё раз."; }
@@ -131,6 +203,8 @@ namespace Vindex
         private void UpdateItem()
         {
             var item = ItemList.SelectedItem as Item;
+            CandidatePriceButton.Content = item?.PriceAction;
+            CandidatePriceButton.Visibility = item?.PriceAction == null ? Visibility.Collapsed : Visibility.Visible;
             ItemDetail.Text = item?.Detail;
             BestPrice.Text = item?.Best;
             RepliesText.Text = item?.Replies;

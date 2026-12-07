@@ -15,7 +15,7 @@
         <StackPanel x:Name="Form" IsEnabled="False">
           <Label Content="_Магазин" Target="{Binding ElementName=ShopList}"/>
           <ComboBox x:Name="ShopList" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="ShopChanged" AutomationProperties.Name="Магазин"/>
-          <TextBlock x:Name="AccountState" Foreground="{StaticResource Accent}" Margin="0,5,0,7"/>
+          <TextBlock x:Name="AccountState" Foreground="{DynamicResource Accent}" Margin="0,5,0,7"/>
           <TextBlock x:Name="Instructions" Style="{StaticResource Hint}"/>
           <StackPanel x:Name="Fields">
             <Label x:Name="LoginLabel" Content="_Логин" Target="{Binding ElementName=LoginBox}"/>

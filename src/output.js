@@ -26,6 +26,10 @@ export function missingInfo(c) {
   return c.missing?.length ? `На схеме не подтверждено: ${c.missing.join(', ')}.` : 'Сверьте применимость на схеме.';
 }
 
+function confirmationNote(c) {
+  return c.confirmedByUser ? `Артикул подтверждён пользователем. ${missingInfo(c)}` : '';
+}
+
 export function tableReport(report, limit = 5) {
   const lines = [];
   const byPart = Map.groupBy(report.results, partKey);
@@ -37,6 +41,7 @@ export function tableReport(report, limit = 5) {
       const position = catalogPosition(candidate);
       lines.push(`  ${candidate.brand} ${candidate.article} · ${candidate.name || 'по артикулу'}${position ? ` (${position})` : ''}`);
       if (candidate.note) lines.push(`    Примечание каталога: ${candidate.note}`);
+      if (candidate.confirmedByUser) lines.push(`    ${confirmationNote(candidate)}`);
       const results = byPart.get(partKey(candidate)) ?? [];
       if (results.length > 1) {
         for (const [currency, best] of bestInStock(results)) {
@@ -88,7 +93,7 @@ export function csvReport(report) {
           rows.push([
             report.vin, p.query, c.brand, c.article, catalogs[r.supplier].name, modes[r.mode], r.status, r.checkedAt,
             o.name ?? c.name, o.price, o.currency, o.warehouse, o.location, o.quantity, availability[o.availability],
-            o.delivery, o.url ?? catalogs[r.supplier].url, [p.message, r.message, catalogPosition(c), c.note].filter(Boolean).join(' ')
+            o.delivery, o.url ?? catalogs[r.supplier].url, [p.message, r.message, catalogPosition(c), c.note, confirmationNote(c)].filter(Boolean).join(' ')
           ]);
         }
       }

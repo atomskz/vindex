@@ -3,7 +3,7 @@ import { readAccount, saveAccount, forgetAccount } from './credentials.js';
 import { desktopMessage, desktopView } from './desktop-view.js';
 import { clean, errorInfo, requiredText, VindexError } from './model.js';
 import { csvReport } from './output.js';
-import { catalogs, collect, quoteResolution } from './search.js';
+import { catalogs, collect, quoteResolution, quoteReviewedCandidate } from './search.js';
 import { resolveVin } from './vin.js';
 
 function supplier(id) {
@@ -24,6 +24,34 @@ async function accountInfo({ id, name }) {
   } catch (err) {
     return { id, name, external, saved: false, status: desktopMessage(errorInfo(err)) };
   }
+}
+
+function configureSearch(settings) {
+  if (!Array.isArray(settings?.suppliers) || !settings.suppliers.length) throw new VindexError('input', 'Выберите хотя бы один магазин.');
+  if (!['auto', 'retail', 'account'].includes(settings.mode)) throw new VindexError('input', 'Выберите тип цен.');
+  const pricing = { suppliers: [...new Set(settings.suppliers.map(supplier))], mode: settings.mode };
+  // Отдельный процесс на поиск: передаём адаптерам только настройки региона и паузы.
+  const variables = {
+    autotradeCity: 'VINDEX_AUTOTRADE_CITY', emexLocationId: 'VINDEX_EMEX_LOCATION_ID',
+    armtekPickup: 'VINDEX_ARMTEK_VSTEL', armtekRetailOrg: 'VINDEX_ARMTEK_RETAIL_VKORG', intervalMs: 'VINDEX_REQUEST_INTERVAL_MS'
+  };
+  for (const [field, variable] of Object.entries(variables)) {
+    const value = settings[field] || process.env[variable];
+    if (value) {
+      process.env[variable] = value;
+      pricing[field] = value;
+    }
+  }
+  return pricing;
+}
+
+async function resolveRequest(request, notify, chooseVehicle) {
+  if (request.kind === 'article') return quoteResolution(request.brand, request.article);
+  const queries = [...new Set(request.parts.filter(p => clean(p)).map(p => requiredText(p, 'название детали')))];
+  if (!queries.length) throw new VindexError('input', 'Введите хотя бы одно название детали.');
+  notify('Определяем автомобиль по VIN…');
+  return resolveVin(request.vin, queries, { chooseVehicle,
+    onPart: (name, i, total) => notify(`Подбор ${i} из ${total}: ${name}`) });
 }
 
 async function command(request, notify, chooseVehicle) {
@@ -50,24 +78,21 @@ async function command(request, notify, chooseVehicle) {
       return { shops: await Promise.all(shops.map(accountInfo)) };
     }
     case 'csv': return { text: csvReport(JSON.parse(request.json)) };
-    case 'search': {
-      const suppliers = [...new Set(request.suppliers.map(supplier))];
-      if (!suppliers.length) throw new VindexError('input', 'Выберите хотя бы один магазин.');
-      if (!['auto', 'retail', 'account'].includes(request.mode)) throw new VindexError('input', 'Выберите тип цен.');
-      let resolution;
-      if (request.kind === 'article') {
-        resolution = quoteResolution(request.brand, request.article);
-      } else {
-        const queries = [...new Set(request.parts.filter(p => clean(p)).map(p => requiredText(p, 'название детали')))];
-        if (!queries.length) throw new VindexError('input', 'Введите хотя бы одно название детали.');
-        notify('Определяем автомобиль по VIN…');
-        resolution = await resolveVin(request.vin, queries, { chooseVehicle,
-          onPart: (name, i, total) => notify(`Подбор ${i} из ${total}: ${name}`) });
-      }
-      notify('Получаем цены и остатки в магазинах…');
+    case 'search':
+    case 'quoteCandidate': {
+      const previous = request.action === 'quoteCandidate' ? JSON.parse(request.json) : null;
+      const pricing = configureSearch(previous ? previous.pricing : request);
       let done = 0;
-      const report = await collect(resolution, { suppliers, mode: request.mode,
-        onSupplierDone: id => notify(`Ответы магазинов: ${++done} из ${suppliers.length}. Проверен ${catalogs[id].name}.`) });
+      const options = { ...pricing,
+        onSupplierDone: id => notify(`Ответы магазинов: ${++done} из ${pricing.suppliers.length}. Проверен ${catalogs[id].name}.`) };
+      let report;
+      if (previous) {
+        report = await quoteReviewedCandidate(previous, request.partIndex, request.itemKey, options);
+      } else {
+        const resolution = await resolveRequest(request, notify, chooseVehicle);
+        notify('Получаем цены и остатки в магазинах…');
+        report = await collect({ ...resolution, pricing }, options);
+      }
       return { view: desktopView(report), json: JSON.stringify(report, null, 2) };
     }
     default: throw new VindexError('input', 'Неизвестная операция.');

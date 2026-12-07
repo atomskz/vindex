@@ -1,0 +1,12 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="CanvasBrush" Color="#F3F7F7"/>
+  <SolidColorBrush x:Key="Surface" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Subtle" Color="#EAF1F0"/>
+  <SolidColorBrush x:Key="Ink" Color="#1C323B"/>
+  <SolidColorBrush x:Key="Muted" Color="#4F646D"/>
+  <SolidColorBrush x:Key="Accent" Color="#126963"/>
+  <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="Line" Color="#CCDBDC"/>
+  <SolidColorBrush x:Key="ControlLine" Color="#81999E"/>
+  <SolidColorBrush x:Key="Selection" Color="#D2EAE6"/>
+</ResourceDictionary>

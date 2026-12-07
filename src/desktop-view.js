@@ -9,7 +9,7 @@ function price(value, currency) {
 
 const partLabels = {
   supplied: 'По артикулу', found: 'Найден артикул', needs_confirmation: 'Нужна сверка',
-  not_found: 'Артикул не найден', partial: 'Неполный подбор', error: 'Ошибка подбора'
+  user_confirmed: 'Подтверждено вами', not_found: 'Артикул не найден', partial: 'Неполный подбор', error: 'Ошибка подбора'
 };
 const replyLabels = { ok: 'Получены предложения', partial: 'Неполный ответ', not_found: 'Точных предложений нет', error: 'Не удалось получить цены' };
 
@@ -32,13 +32,20 @@ function itemView(candidate, results, unconfirmed, source) {
     const checked = new Date(r.checkedAt).toLocaleString('ru-RU');
     return `${catalogs[r.supplier].name} (${modes[r.mode]}) · ${checked} — ${replyLabels[r.status]}. ${desktopMessage(r)}`.trim();
   });
+  const prefix = unconfirmed ? 'Для сверки: ' : candidate.confirmedByUser ? 'Подтверждён вами: ' : '';
   return {
-    title: `${unconfirmed ? 'Для сверки: ' : ''}${candidate.brand} ${candidate.article}`, article: candidate.article,
-    detail: [candidate.name, catalogPosition(candidate), candidate.note, unconfirmed && missingInfo(candidate)].filter(Boolean).join('\n'),
+    key: partKey(candidate), title: `${prefix}${candidate.brand} ${candidate.article}`, article: candidate.article,
+    priceAction: unconfirmed ? 'Подтвердить и найти цены' : candidate.confirmedByUser ? 'Обновить цены' : null,
+    detail: [candidate.name, catalogPosition(candidate), candidate.note, (unconfirmed || candidate.confirmedByUser) && missingInfo(candidate)].filter(Boolean).join('\n'),
     scheme: candidate.source || source, offers, replies: replies.join('\n'),
-    best: unconfirmed ? 'Применимость требует сверки. Цены для этой позиции не запрашивались.'
+    best: unconfirmed ? 'Сверьте номер на схеме или на самой детали. Если он подходит, подтвердите его для поиска цен.'
       : best.length ? `Минимум в наличии: ${best.join('; ')}` : 'Среди полученных ответов нет цены с подтверждённым наличием.'
   };
+}
+
+function partStatus(p) {
+  const label = p.status === 'found' && p.candidates.length > 1 ? `Артикулов: ${p.candidates.length}` : partLabels[p.status];
+  return p.unconfirmed?.length && p.status !== 'needs_confirmation' ? `${label} · Для сверки: ${p.unconfirmed.length}` : label;
 }
 
 export function desktopView(report) {
@@ -49,7 +56,7 @@ export function desktopView(report) {
     summary: [report.vin && `VIN ${report.vin}`, `Запросов: ${report.parts.length}`,
       `Предложений: ${report.results.reduce((n, r) => n + r.offers.length, 0)}`, partial && 'Часть данных недоступна'].filter(Boolean).join('   ·   '),
     parts: report.parts.map(p => ({
-      title: p.query, status: p.status === 'found' && p.candidates.length > 1 ? `Артикулов: ${p.candidates.length}` : partLabels[p.status], note: desktopMessage(p),
+      title: p.query, status: partStatus(p), note: desktopMessage(p),
       items: [...p.candidates.map(c => itemView(c, byPart.get(partKey(c)) ?? [], false, report.source)),
         ...(p.unconfirmed ?? []).map(c => itemView(c, [], true, report.source))]
     }))

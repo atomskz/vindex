@@ -3,38 +3,39 @@
         Width="1120" Height="750" MinWidth="720" MinHeight="480" WindowStartupLocation="CenterScreen" Style="{StaticResource {x:Type Window}}"
         Loaded="OnLoaded" Closed="OnClosed">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,10">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="20,10">
       <DockPanel>
         <Button x:Name="AccountsButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Учётные записи" Click="OpenAccounts" IsEnabled="False"/>
-        <Border Background="{StaticResource Accent}" CornerRadius="8" Width="40" Height="40" HorizontalAlignment="Left">
-          <TextBlock Text="V" Foreground="White" FontWeight="Bold" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <CheckBox x:Name="DarkTheme" DockPanel.Dock="Right" Content="Тёмная тема" VerticalAlignment="Center" Margin="8,0,16,0" Click="ToggleTheme"/>
+        <Border Background="{DynamicResource Accent}" CornerRadius="8" Width="40" Height="40" HorizontalAlignment="Left">
+          <TextBlock Text="V" Foreground="{DynamicResource OnAccent}" FontWeight="Bold" FontSize="26" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
         <StackPanel Margin="10,0" VerticalAlignment="Center">
           <TextBlock Text="Vindex" FontWeight="Bold" FontSize="19"/><TextBlock Text="Подбор автозапчастей" Style="{StaticResource Hint}"/>
         </StackPanel>
       </DockPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Background="#E5EFED" Padding="18,7">
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Subtle}" Padding="18,7">
       <DockPanel LastChildFill="True">
         <Button x:Name="CancelButton" DockPanel.Dock="Right" Visibility="Collapsed" Content="Остановить поиск" Click="CancelSearch"/>
         <ProgressBar x:Name="BusyBar" DockPanel.Dock="Left" Width="80" Height="7" IsIndeterminate="True" Visibility="Collapsed" Margin="0,0,12,0"/>
         <TextBlock x:Name="StatusLine" VerticalAlignment="Center" Text="Подготавливаем программу…" AutomationProperties.LiveSetting="Polite"/>
       </DockPanel>
     </Border>
-    <TabControl x:Name="Screens" Margin="16,12" Background="#F3F7F7" BorderBrush="{StaticResource Line}">
+    <TabControl x:Name="Screens" Margin="16,12" Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource Line}">
       <TabItem Header="Поиск">
         <DockPanel Margin="12">
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
             <Button x:Name="SearchButton" Style="{StaticResource Primary}" Content="Найти предложения" Padding="22,8" Click="StartSearch" IsEnabled="False"/>
           </StackPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <Grid x:Name="SearchInputs">
+            <Grid x:Name="SearchInputs" IsEnabled="False">
               <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
               <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                 <StackPanel>
                   <TextBlock Text="Что ищем?" Style="{StaticResource Heading}"/>
                   <TextBlock Text="Подберите детали к автомобилю или проверьте цену известного артикула." Style="{StaticResource Hint}" Margin="0,4,0,12"/>
-                  <TabControl x:Name="SearchKind" Background="White" BorderBrush="{StaticResource Line}">
+                  <TabControl x:Name="SearchKind" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
                     <TabItem Header="По VIN">
                       <StackPanel Margin="10,6,10,12">
                         <Label Content="_VIN автомобиля" Target="{Binding ElementName=VinBox}"/>
@@ -61,7 +62,7 @@
               </Border>
               <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
                 <StackPanel>
-                  <TextBlock Text="Где искать" Style="{StaticResource Heading}"/>
+                  <TextBlock Text="Настройки поиска" Style="{StaticResource Heading}"/>
                   <TextBlock Style="{StaticResource Hint}" Text="Выберите магазины для сравнения." Margin="0,4,0,8"/>
                   <ItemsControl x:Name="ShopChecks">
                     <ItemsControl.ItemTemplate><DataTemplate>
@@ -70,12 +71,34 @@
                   </ItemsControl>
                   <Separator Margin="0,10"/>
                   <Label Content="_Какие цены показывать" Target="{Binding ElementName=PriceMode}"/>
-                  <ComboBox x:Name="PriceMode" SelectedIndex="0" AutomationProperties.Name="Какие цены показывать">
+                  <ComboBox x:Name="PriceMode" SelectedIndex="0" SelectedValuePath="Tag" AutomationProperties.Name="Какие цены показывать">
                     <ComboBoxItem Tag="auto">Мои цены, если есть аккаунт</ComboBoxItem>
                     <ComboBoxItem Tag="retail">Только розничные</ComboBoxItem>
                     <ComboBoxItem Tag="account">Только из личных кабинетов</ComboBoxItem>
                   </ComboBox>
                   <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Для розничных цен вход не нужен. Логины магазинов можно добавить в «Учётные записи»."/>
+                  <Expander x:Name="RegionSettings" Header="Регион и интервал запросов" Margin="0,12,0,0">
+                    <StackPanel Margin="4,4">
+                      <TextBlock Style="{StaticResource Hint}" Text="Для розничных цен. Оставьте поля пустыми, чтобы использовать системные настройки или значения магазина."/>
+                      <Label Content="Город Автотрейда (код из адреса сайта)" Target="{Binding ElementName=AutotradeCity}"/>
+                      <TextBox x:Name="AutotradeCity" AutomationProperties.Name="Город Автотрейда" ToolTip="Например: moscow"/>
+                      <Label Content="Номер ПВЗ Emex" Target="{Binding ElementName=EmexLocation}"/>
+                      <TextBox x:Name="EmexLocation" AutomationProperties.Name="Номер ПВЗ Emex"/>
+                      <Label Content="Пункт выдачи ARMTEK" Target="{Binding ElementName=ArmtekPickup}"/>
+                      <TextBox x:Name="ArmtekPickup" AutomationProperties.Name="Пункт выдачи ARMTEK" ToolTip="Например: ME86"/>
+                      <Label Content="Розничная организация ARMTEK" Target="{Binding ElementName=ArmtekRetailOrg}"/>
+                      <TextBox x:Name="ArmtekRetailOrg" AutomationProperties.Name="Розничная организация ARMTEK" ToolTip="Например: 4000"/>
+                      <Label Content="Интервал запросов к одному сайту" Target="{Binding ElementName=RequestInterval}"/>
+                      <ComboBox x:Name="RequestInterval" SelectedIndex="0" SelectedValuePath="Tag" AutomationProperties.Name="Интервал запросов">
+                        <ComboBoxItem Tag="">Автоматически</ComboBoxItem>
+                        <ComboBoxItem Tag="1000">1 секунда</ComboBoxItem>
+                        <ComboBoxItem Tag="3000">3 секунды</ComboBoxItem>
+                        <ComboBoxItem Tag="12000">12 секунд</ComboBoxItem>
+                        <ComboBoxItem Tag="30000">30 секунд</ComboBoxItem>
+                      </ComboBox>
+                    </StackPanel>
+                  </Expander>
+                  <Button x:Name="SaveSettingsButton" Content="Сохранить настройки" HorizontalAlignment="Left" Margin="0,10,0,0" Click="SaveSettings"/>
                 </StackPanel>
               </Border>
             </Grid>
@@ -91,7 +114,7 @@
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="195" MinWidth="135"/><ColumnDefinition Width="6"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <ListBox x:Name="PartList" SelectionChanged="PartChanged" AutomationProperties.Name="Запрошенные детали"
-                     BorderBrush="{StaticResource Line}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                     BorderBrush="{DynamicResource Line}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate><DataTemplate>
                 <StackPanel Margin="4,5"><TextBlock Text="{Binding Title}" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" Style="{StaticResource Hint}"/></StackPanel>
               </DataTemplate></ListBox.ItemTemplate>
@@ -99,7 +122,7 @@
             <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"/>
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12">
               <Grid>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <ScrollViewer MaxHeight="215" VerticalScrollBarVisibility="Auto">
                   <StackPanel>
                     <TextBlock x:Name="PartTitle" FontSize="17" FontWeight="SemiBold"/>
@@ -111,13 +134,15 @@
                       <ComboBox x:Name="ItemList" DisplayMemberPath="Title" AutomationProperties.Name="Артикулы детали" SelectionChanged="ItemChanged"/>
                     </DockPanel>
                     <TextBlock x:Name="ItemDetail" Style="{StaticResource Hint}" Margin="0,4"/>
-                    <TextBlock x:Name="BestPrice" FontWeight="SemiBold" Foreground="{StaticResource Accent}" Margin="0,2,0,7"/>
+                     <TextBlock x:Name="BestPrice" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,2,0,7"/>
                   </StackPanel>
                 </ScrollViewer>
-                <DataGrid x:Name="Offers" Grid.Row="1" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#DFE8E8" AlternatingRowBackground="#F4F8F8"
-                          Background="White" MinRowHeight="26" ColumnHeaderHeight="30" MinColumnWidth="65"
-                          BorderBrush="{StaticResource Line}" SelectionMode="Single" SelectionChanged="OfferChanged" AutomationProperties.Name="Предложения магазинов">
+                 <Button x:Name="CandidatePriceButton" Grid.Row="1" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,0,0,8"
+                         Visibility="Collapsed" Click="QuoteCandidate"/>
+                 <DataGrid x:Name="Offers" Grid.Row="2" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                           HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource Line}" AlternatingRowBackground="{DynamicResource Subtle}"
+                           Background="{DynamicResource Surface}" RowBackground="{DynamicResource Surface}" Foreground="{DynamicResource Ink}" MinRowHeight="26" ColumnHeaderHeight="30" MinColumnWidth="65"
+                           BorderBrush="{DynamicResource Line}" SelectionMode="Single" SelectionChanged="OfferChanged" AutomationProperties.Name="Предложения магазинов">
                   <DataGrid.Columns>
                     <DataGridTextColumn Header="Цена" Binding="{Binding Cost}" SortMemberPath="Price" MinWidth="85"/>
                     <DataGridTextColumn Header="Магазин" Binding="{Binding Shop}"/>
@@ -128,8 +153,8 @@
                     <DataGridTextColumn Header="Название" Binding="{Binding Name}"/>
                   </DataGrid.Columns>
                 </DataGrid>
-                <Button Grid.Row="2" x:Name="OfferButton" Content="Открыть у поставщика" HorizontalAlignment="Left" Margin="0,6" Click="OpenOffer" IsEnabled="False"/>
-                <Expander x:Name="ShopReplies" Grid.Row="3" Header="Ответы магазинов">
+                 <Button Grid.Row="3" x:Name="OfferButton" Content="Открыть у поставщика" HorizontalAlignment="Left" Margin="0,6" Click="OpenOffer" IsEnabled="False"/>
+                 <Expander x:Name="ShopReplies" Grid.Row="4" Header="Ответы магазинов">
                   <ScrollViewer MaxHeight="115" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="RepliesText" Style="{StaticResource Hint}" Margin="4,5"/></ScrollViewer>
                 </Expander>
               </Grid>
