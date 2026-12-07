@@ -1,0 +1,40 @@
+<Window x:Class="Vindex.AccountsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Учётные записи магазинов"
+        Width="530" Height="610" MinWidth="420" MinHeight="360" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource {x:Type Window}}"
+        Loaded="OnLoaded" Closed="OnClosed">
+  <DockPanel Margin="16">
+    <TextBlock DockPanel.Dock="Top" Text="Учётные записи" Style="{StaticResource Heading}"/>
+    <TextBlock DockPanel.Dock="Top" Margin="0,4,0,10" Style="{StaticResource Hint}"
+               Text="Добавьте аккаунт, чтобы видеть свои цены. Пароль хранится в диспетчере учётных данных Windows."/>
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Закрыть" IsCancel="True"/>
+      <TextBlock x:Name="Feedback" Margin="0,0,8,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+    </DockPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <Border Style="{StaticResource Card}">
+        <StackPanel x:Name="Form" IsEnabled="False">
+          <Label Content="_Магазин" Target="{Binding ElementName=ShopList}"/>
+          <ComboBox x:Name="ShopList" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="ShopChanged" AutomationProperties.Name="Магазин"/>
+          <TextBlock x:Name="AccountState" Foreground="{StaticResource Accent}" Margin="0,5,0,7"/>
+          <TextBlock x:Name="Instructions" Style="{StaticResource Hint}"/>
+          <StackPanel x:Name="Fields">
+            <Label x:Name="LoginLabel" Content="_Логин" Target="{Binding ElementName=LoginBox}"/>
+            <TextBox x:Name="LoginBox" AutomationProperties.Name="Логин"/>
+            <Label Content="_Пароль" Target="{Binding ElementName=PasswordField}"/>
+            <PasswordBox x:Name="PasswordField" AutomationProperties.Name="Пароль"/>
+            <StackPanel x:Name="ArmtekFields" Visibility="Collapsed">
+              <Label Content="Сбытовая организация (VKORG)" Target="{Binding ElementName=Organization}"/>
+              <TextBox x:Name="Organization" AutomationProperties.Name="Сбытовая организация"/>
+              <Label Content="Код покупателя (KUNNR_RG)" Target="{Binding ElementName=Buyer}"/>
+              <TextBox x:Name="Buyer" AutomationProperties.Name="Код покупателя"/>
+            </StackPanel>
+          </StackPanel>
+          <WrapPanel Margin="0,12,0,0">
+            <Button x:Name="SaveButton" Style="{StaticResource Primary}" Content="Сохранить" Click="Save" Margin="0,0,8,4"/>
+            <Button x:Name="ForgetButton" Content="Удалить данные" Click="Forget" Margin="0,0,0,4"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

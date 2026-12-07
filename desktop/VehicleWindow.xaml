@@ -1,0 +1,13 @@
+<Window x:Class="Vindex.VehicleWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Выбор автомобиля" Width="560" Height="320"
+        MinWidth="360" MinHeight="220" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Style="{StaticResource {x:Type Window}}">
+  <DockPanel Margin="16">
+    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" Text="Уточните автомобиль"/>
+    <TextBlock DockPanel.Dock="Top" Margin="0,6,0,12" Text="Этому VIN соответствуют несколько модификаций. Выберите свою по году, двигателю и коробке передач."/>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Content="Отмена" IsCancel="True" Margin="0,0,8,0"/>
+      <Button x:Name="Confirm" Style="{StaticResource Primary}" Content="Продолжить" IsDefault="True" Click="Accept" IsEnabled="False"/>
+    </StackPanel>
+    <ListBox x:Name="Choices" AutomationProperties.Name="Модификации автомобиля" SelectionChanged="Changed"/>
+  </DockPanel>
+</Window>

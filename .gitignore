@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+desktop/obj/
+desktop/bin/
+dist/
+
+# Локальные отчёты могут содержать VIN и персональные цены.
+/*.csv
+/offers.json
+/reports/
